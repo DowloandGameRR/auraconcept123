@@ -285,6 +285,11 @@
     font-weight: 300;
   }
 
+  /* Admin panelden enter ile alt alta yazılan metinler sitede de alt alta görünsün */
+  #contactSub, #kategorilerSub, #heroSub, #aboutDesc1, #aboutDesc2 {
+    white-space: pre-line;
+  }
+
   /* ─── CATEGORIES ─── */
   #kategoriler { padding: 120px 60px; }
 
@@ -1347,8 +1352,11 @@
         // Link/buton → sadece metin
         el.textContent = val;
       } else {
-        // Metin bloğu → HTML destekli (em, br gibi)
-        el.innerHTML = val;
+        // Metin bloğu → HTML destekli (em, br gibi) + düz metin satır sonlarını <br>'e çevir
+        // Eğer içerik zaten <br> veya <em> gibi HTML tag içeriyorsa olduğu gibi bırak
+        // Yoksa \n karakterlerini <br> yap
+        const hasHtmlTags = /<[a-zA-Z]/.test(val);
+        el.innerHTML = hasHtmlTags ? val : val.replace(/\n/g, '<br>');
       }
     }
   }
