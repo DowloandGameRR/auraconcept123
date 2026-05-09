@@ -1304,7 +1304,7 @@
 <!-- Firebase SDKs -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getDatabase, ref, update, get, child } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 
@@ -1324,7 +1324,44 @@
   const db = getDatabase(app);
   const storage = getStorage(app);
 
-  // ─── LOAD DATA FROM FIREBASE ───
+  // Hangi key'ler görsel (img src), hangileri metin (innerHTML / textContent)
+  const IMG_KEYS = new Set([
+    'imgKizIsteme','imgDogumGunu','imgParti','imgMevlut',
+    'imgAboutMain','imgAboutAccent',
+    'gImg1','gImg2','gImg3','gImg4','gImg5','gImg6'
+  ]);
+  // navCta link elementi — textContent ile güncelle
+  const TEXT_KEYS = new Set(['navCta']);
+
+  // ─── SİTEYE UYGULA ───
+  function applyContent(data) {
+    for (const [key, val] of Object.entries(data)) {
+      if (!val) continue;
+      const el = document.getElementById(key);
+      if (!el) continue;
+
+      if (IMG_KEYS.has(key)) {
+        // Görsel elementi → src güncelle
+        el.src = val;
+      } else if (TEXT_KEYS.has(key)) {
+        // Link/buton → sadece metin
+        el.textContent = val;
+      } else {
+        // Metin bloğu → HTML destekli (em, br gibi)
+        el.innerHTML = val;
+      }
+    }
+  }
+
+  // ─── ADMIN ALANLARINI DOLDUR ───
+  function syncAdminFields(data) {
+    for (const [key, val] of Object.entries(data)) {
+      const el = document.getElementById('a-' + key);
+      if (el) el.value = val;
+    }
+  }
+
+  // ─── FİREBASE'DEN YÜKlE ───
   async function loadContent() {
     try {
       const snap = await get(child(ref(db), 'content'));
@@ -1333,128 +1370,94 @@
         applyContent(data);
         syncAdminFields(data);
       }
-    } catch(e) { console.warn('Firebase read:', e); }
-  }
-
-  function applyContent(data) {
-    const map = {
-      heroEyebrow: 'heroEyebrow',
-      heroTitle: 'heroTitle',
-      heroSub: 'heroSub',
-      navCta: 'navCta',
-      catTitle1: 'catTitle1',
-      catDesc1: 'catDesc1',
-      catTitle2: 'catTitle2',
-      catDesc2: 'catDesc2',
-      catTitle3: 'catTitle3',
-      catDesc3: 'catDesc3',
-      catTitle4: 'catTitle4',
-      catDesc4: 'catDesc4',
-      aboutDesc1: 'aboutDesc1',
-      aboutDesc2: 'aboutDesc2',
-      stat1: 'stat1',
-      stat2: 'stat2',
-      stat3: 'stat3',
-      statLabel1: 'statLabel1',
-      statLabel2: 'statLabel2',
-      statLabel3: 'statLabel3',
-      contactTitle: 'contactTitle',
-      contactSub: 'contactSub',
-      imgKizIsteme: 'imgKizIsteme',
-      imgDogumGunu: 'imgDogumGunu',
-      imgParti: 'imgParti',
-      imgMevlut: 'imgMevlut',
-      imgAboutMain: 'imgAboutMain',
-      imgAboutAccent: 'imgAboutAccent',
-      gImg1: 'gImg1',
-      gImg2: 'gImg2',
-      gImg3: 'gImg3',
-      gImg4: 'gImg4',
-      gImg5: 'gImg5',
-      gImg6: 'gImg6',
-    };
-    for (const [key, id] of Object.entries(map)) {
-      if (!data[key]) continue;
-      const el = document.getElementById(id);
-      if (!el) continue;
-      if (el.tagName === 'IMG') {
-        el.src = data[key];
-      } else {
-        el.innerHTML = data[key];
-      }
-    }
-    if (data.navCta) {
-      const cta = document.getElementById('navCta');
-      if(cta) cta.textContent = data.navCta;
+    } catch(e) {
+      console.warn('Firebase okuma hatası:', e);
     }
   }
 
-  function syncAdminFields(data) {
-    for (const [key, val] of Object.entries(data)) {
-      const el = document.getElementById('a-' + key);
-      if (el) el.value = val;
-    }
-  }
-
-  // ─── SAVE SECTION ───
+  // ─── KAYDET (update ile — diğer alanları silmez) ───
   window.saveSection = async function(section) {
     const fields = {
-      hero: ['heroEyebrow','heroTitle','heroSub','navCta'],
-      kizisteme: ['catTitle1','catDesc1','imgKizIsteme'],
-      dogumgunu: ['catTitle2','catDesc2','imgDogumGunu'],
-      parti: ['catTitle3','catDesc3','imgParti'],
-      mevlut: ['catTitle4','catDesc4','imgMevlut'],
-      hakkimizda: ['aboutDesc1','aboutDesc2','stat1','stat2','stat3','statLabel1','statLabel2','statLabel3','imgAboutMain','imgAboutAccent'],
-      iletisim: ['contactTitle','contactSub'],
-      galeri: ['gImg1','gImg2','gImg3','gImg4','gImg5','gImg6'],
+      hero:        ['heroEyebrow','heroTitle','heroSub','navCta'],
+      kizisteme:   ['catTitle1','catDesc1','imgKizIsteme'],
+      dogumgunu:   ['catTitle2','catDesc2','imgDogumGunu'],
+      parti:       ['catTitle3','catDesc3','imgParti'],
+      mevlut:      ['catTitle4','catDesc4','imgMevlut'],
+      hakkimizda:  ['aboutDesc1','aboutDesc2','stat1','stat2','stat3',
+                    'statLabel1','statLabel2','statLabel3',
+                    'imgAboutMain','imgAboutAccent'],
+      iletisim:    ['contactTitle','contactSub'],
+      galeri:      ['gImg1','gImg2','gImg3','gImg4','gImg5','gImg6'],
     };
 
     const keys = fields[section] || [];
     const updates = {};
     for (const key of keys) {
-      const el = document.getElementById('a-' + key);
-      if (el) updates[key] = el.value;
+      const adminEl = document.getElementById('a-' + key);
+      if (adminEl) updates['content/' + key] = adminEl.value;
     }
-    await set(ref(db, 'content'), { ...(window._cachedContent || {}), ...updates });
-    window._cachedContent = { ...(window._cachedContent || {}), ...updates };
-    applyContent(updates);
-    showToast();
+
+    try {
+      // update() sadece belirtilen path'leri günceller, geri kalanına dokunmaz
+      await update(ref(db), updates);
+      // Siteye anında yansıt
+      const plain = {};
+      for (const [path, val] of Object.entries(updates)) {
+        plain[path.replace('content/', '')] = val;
+      }
+      applyContent(plain);
+      showToast('✓ Değişiklikler kaydedildi');
+    } catch(e) {
+      alert('Kayıt hatası: ' + e.message);
+    }
   };
 
-  // ─── UPLOAD IMAGE TO FIREBASE STORAGE ───
+  // ─── FOTOĞRAF YÜKLE → STORAGE → DB ───
   window.uploadImgFirebase = async function(input, fieldId) {
     const file = input.files[0];
     if (!file) return;
+    showToast('⏳ Fotoğraf yükleniyor...');
     const storageRef = sRef(storage, 'images/' + fieldId + '_' + Date.now());
     try {
       const snap = await uploadBytes(storageRef, file);
       const url = await getDownloadURL(snap.ref);
+
+      // Admin input güncelle
       const adminInput = document.getElementById('a-' + fieldId);
       if (adminInput) adminInput.value = url;
+
+      // Siteye yansıt
       const siteEl = document.getElementById(fieldId);
-      if (siteEl && siteEl.tagName === 'IMG') siteEl.src = url;
-      showToast('Fotoğraf yüklendi');
-      // Save to DB
-      await set(ref(db, 'content/' + fieldId), url);
-    } catch(e) { alert('Yükleme hatası: ' + e.message); }
+      if (siteEl) siteEl.src = url;
+
+      // Sadece bu alanı DB'ye yaz
+      await update(ref(db), { ['content/' + fieldId]: url });
+      showToast('✓ Fotoğraf yüklendi ve kaydedildi');
+    } catch(e) {
+      alert('Yükleme hatası: ' + e.message);
+    }
   };
 
-  // ─── CONTACT FORM SUBMIT ───
+  // ─── İLETİŞİM FORMU ───
   window.submitForm = async function(e) {
     e.preventDefault();
     const formData = {
-      name: document.getElementById('formName').value,
-      phone: document.getElementById('formPhone').value,
-      category: document.getElementById('formCategory').value,
-      message: document.getElementById('formMessage').value,
+      name:      document.getElementById('formName').value,
+      phone:     document.getElementById('formPhone').value,
+      category:  document.getElementById('formCategory').value,
+      message:   document.getElementById('formMessage').value,
       timestamp: new Date().toISOString()
     };
-    await set(ref(db, 'inquiries/' + Date.now()), formData);
-    showToast('Mesajınız gönderildi! En kısa sürede dönüş yapacağız.');
-    e.target.reset();
+    try {
+      await update(ref(db), { ['inquiries/' + Date.now()]: formData });
+      showToast('✓ Mesajınız gönderildi! En kısa sürede dönüş yapacağız.');
+      e.target.reset();
+    } catch(e) {
+      alert('Gönderme hatası: ' + e.message);
+    }
   };
 
-  // Init
+  // Init — sayfa açılınca Firebase'den yükle
   loadContent();
 </script>
 
